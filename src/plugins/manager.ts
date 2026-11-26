@@ -366,7 +366,15 @@ export class PluginManager {
       const { plugins } = await import("../db/schema.js");
       const db = getDb();
       const rows = await db.select().from(plugins);
+      // La carpeta en disco es la fuente de verdad. Si el plugin se borró a
+      // mano (o se renombró), su fila en DB queda huérfana: hidratarla haría
+      // que autoload intente cargarlo en cada arranque y loguee un error.
+      const onDisk = new Set(await listPluginNames());
       for (const r of rows) {
+        if (!onDisk.has(r.name)) {
+          logger.warn("plugins", `fila huérfana en DB ignorada: ${r.name} (sin carpeta en data/plugins)`);
+          continue;
+        }
         this.enabled.set(r.name, r.enabled === true);
         // `status` describes a live runtime and is stale after a process
         // restart. Restore only the desired enabled state; autoload will set

@@ -13,6 +13,11 @@ const execFileAsync = promisify(execFile);
 export async function syntaxCheck(name: string): Promise<{ ok: boolean; error?: string }> {
   const file = path.join(pluginDir(name), "plugin.js");
   try {
+    await fs.access(file);
+  } catch {
+    return { ok: false, error: `plugin.js no encontrado: ${file}` };
+  }
+  try {
     await execFileAsync(process.execPath, ["--check", file]);
     return { ok: true };
   } catch (e: unknown) {
