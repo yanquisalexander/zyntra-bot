@@ -31,6 +31,8 @@ import { listUiTabs, uiRoutes } from "./routes/ui.js";
 import { docsRoutes } from "./routes/docs.js";
 import { pluginRoutes } from "./routes/pluginRoutes.js";
 import { setupRoutes } from "./routes/setup.js";
+import { licenseRoutes } from "./routes/license.js";
+import { getLicenseView, startLicenseMonitor } from "../licensing/service.js";
 
 const app = new Hono();
 app.use("*", honoLogger());
@@ -61,6 +63,7 @@ app.route("/api/jobs", jobsRoutes(manager));
 app.route("/api/ui", uiRoutes(manager));
 app.route("/api/docs", docsRoutes());
 app.route("/api/setup", setupRoutes());
+app.route("/api/license", licenseRoutes());
 
 app.get("/api/health", (c) => c.json({ ok: true, ts: new Date().toISOString() }));
 
@@ -83,7 +86,7 @@ app.get("*", async (c) => {
   if (!user) return c.redirect("/login", 302);
   const { botInfo } = await import("../bot/client.js");
   return c.html(
-    renderShell({ user, bot: { ...botInfo(), hasToken: !!env.DISCORD_TOKEN }, plugins: manager.list(), uiTabs: listUiTabs(manager), flags: { bypassAdminServerCheck: env.BYPASS_ADMIN_SERVER_CHECK } }),
+    renderShell({ user, bot: { ...botInfo(), hasToken: !!env.DISCORD_TOKEN }, plugins: manager.list(), uiTabs: listUiTabs(manager), license: await getLicenseView(), flags: { bypassAdminServerCheck: env.BYPASS_ADMIN_SERVER_CHECK } }),
   );
 });
 
@@ -135,6 +138,11 @@ manager.scheduler
     startConfigWatcher(manager);
   })
   .catch((e) => logger.error("server", `autoload: ${String(e)}`));
+
+// Zyntra+: hidrata el estado cacheado ANTES de cualquier gate de features y
+// arranca la revalidación periódica (un error de red no quita el acceso).
+await getLicenseView().catch(() => undefined);
+startLicenseMonitor();
 
 // Autoconexión si hay token.
 if (env.DISCORD_TOKEN) {

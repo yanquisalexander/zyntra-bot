@@ -46,6 +46,28 @@ export interface PanelUser {
   avatar?: string | null;
 }
 
+/** Estado Zyntra+ (Polar). La key completa nunca sale del servidor. */
+export interface LicenseView {
+  status: "unlicensed" | "active" | "invalid" | "past_due" | "unknown";
+  zyntraPlus: boolean;
+  reason: string | null;
+  keyShort: string | null;
+  customerId: string | null;
+  benefitId: string | null;
+  usage: number | null;
+  limitUsage: number | null;
+  validations: number | null;
+  expiresAt: string | null;
+  lastValidatedAt: string | null;
+  graceUntil: string | null;
+  lastCheckedAt: string | null;
+  lastError: string | null;
+  checkoutUrl: string;
+  instanceId: string;
+  freePluginLimit: number;
+  pluginWarnAt: number;
+}
+
 /** URL del avatar de Discord (hash `a_…` = animado → gif, si no png). */
 export function discordAvatarUrl(discordId: string, avatar: string | null | undefined, size = 64): string | null {
   if (!discordId || !avatar) return null;
@@ -58,6 +80,7 @@ export interface BootstrapData {
   bot?: BootstrapBot | null;
   plugins?: BootstrapPlugin[];
   uiTabs?: import("./ui.js").UiTabListItem[];
+  license?: LicenseView;
   flags?: { bypassAdminServerCheck?: boolean };
 }
 

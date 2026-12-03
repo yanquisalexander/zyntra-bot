@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Puzzle, RefreshCw, RotateCcw, Search, Trash2, Power, PowerOff, Code2, X, Command, PartyPopper, HandMetal } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, bootstrap } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -87,6 +87,14 @@ export default function Plugins() {
   const [template, setTemplate] = useState<TemplateId>("hola");
   const [createErr, setCreateErr] = useState("");
 
+  const license = bootstrap().license;
+  const zyntraPlus = license?.zyntraPlus ?? false;
+  const pluginLimit = license?.freePluginLimit ?? 25;
+  const pluginWarnAt = license?.pluginWarnAt ?? 20;
+  const usedSlots = plugins.filter((p) => p.enabled && !p.core).length;
+  const atLimit = !zyntraPlus && usedSlots >= pluginLimit;
+  const nearLimit = !zyntraPlus && usedSlots >= pluginWarnAt && !atLimit;
+
   const refresh = async () => {
     try {
       const d = await api<{ plugins: Plugin[]; prefix?: string }>("/api/plugins");
@@ -134,6 +142,10 @@ export default function Plugins() {
   };
 
   const openCreate = () => {
+    if (atLimit) {
+      setErr(`Plan gratis: máximo ${pluginLimit} plugins activos. Desactiva uno o activa Zyntra+.`);
+      return;
+    }
     setDisplayName("");
     setSlug("");
     setSlugTouched(false);
@@ -220,9 +232,38 @@ export default function Plugins() {
 
       {err && <AlertError message={err} />}
 
+      {!zyntraPlus && (
+        <div
+          className={`flex flex-wrap items-center gap-2 rounded-xl border px-4 py-3 text-[13px] leading-relaxed ${
+            atLimit
+              ? "border-[#ff5e5b33] bg-[#ff5e5b11] text-[#ff7a78]"
+              : nearLimit
+                ? "border-[#ffb70033] bg-[#ffb70011] text-[#ffb700]"
+                : "border-[#2e2e2e] bg-[#1a1a1a] text-muted-foreground"
+          }`}
+        >
+          <Badge variant={atLimit ? "destructive" : nearLimit ? "warning" : "secondary"}>
+            Plan gratis
+          </Badge>
+          <span className="font-extrabold">
+            {usedSlots}/{pluginLimit} plugins no-core activos
+          </span>
+          <span className="flex-1">
+            {atLimit
+              ? "Límite alcanzado: desactiva uno o pasa a Zyntra+ para ilimitados."
+              : nearLimit
+                ? `Te quedan ${pluginLimit - usedSlots} slots.`
+                : "Los plugins core no cuentan."}
+          </span>
+          <Link to="/license" className="font-extrabold text-[#a78bfa] hover:underline">
+            Ver Zyntra+ →
+          </Link>
+        </div>
+      )}
+
       {/* Crear + buscar */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <Button onClick={openCreate} className="shrink-0 self-start">
+        <Button onClick={openCreate} disabled={atLimit} className="shrink-0 self-start">
           <Plus className="size-4" />
           Crear plugin
         </Button>
@@ -361,7 +402,15 @@ export default function Plugins() {
           {/* Cards en móvil/tablet, tabla en desktop */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:hidden">
             {filtered.map((p) => (
-              <PluginCard key={p.name} p={p} prefix={prefix} busy={busy} onAct={act} onRemove={remove} />
+              <PluginCard
+                key={p.name}
+                p={p}
+                prefix={prefix}
+                busy={busy}
+                onAct={act}
+                onRemove={remove}
+                enableDisabled={atLimit && !p.core && !p.enabled}
+              />
             ))}
           </div>
 
@@ -425,7 +474,13 @@ export default function Plugins() {
                           )}
                         </td>
                         <td className="px-4 py-3.5">
-                          <RowActions p={p} busy={busy} onAct={act} onRemove={remove} />
+                          <RowActions
+                            p={p}
+                            busy={busy}
+                            onAct={act}
+                            onRemove={remove}
+                            enableDisabled={atLimit && !p.core && !p.enabled}
+                          />
                         </td>
                       </tr>
                     ))}
@@ -500,12 +555,14 @@ function PluginCard({
   busy,
   onAct,
   onRemove,
+  enableDisabled,
 }: {
   p: Plugin;
   prefix: string;
   busy: string | null;
   onAct: (path: string, label: string, method?: string) => void;
   onRemove: (name: string) => void;
+  enableDisabled: boolean;
 }) {
   return (
     <Card className="p-6">
@@ -569,7 +626,8 @@ function PluginCard({
           <Button
             variant="outline"
             size="xs"
-            disabled={busy !== null}
+            disabled={busy !== null || enableDisabled}
+            title={enableDisabled ? "Límite de plugins del plan gratis alcanzado" : undefined}
             onClick={() => onAct(`/api/plugins/${encodeURIComponent(p.name)}/enable`, `en-${p.name}`)}
           >
             <Power className="size-3.5" />
@@ -597,11 +655,13 @@ function RowActions({
   busy,
   onAct,
   onRemove,
+  enableDisabled,
 }: {
   p: Plugin;
   busy: string | null;
   onAct: (path: string, label: string, method?: string) => void;
   onRemove: (name: string) => void;
+  enableDisabled: boolean;
 }) {
   const dis = busy !== null;
   return (
@@ -615,7 +675,13 @@ function RowActions({
           Apagar
         </Button>
       ) : (
-        <Button variant="outline" size="xs" disabled={dis} onClick={() => onAct(`/api/plugins/${encodeURIComponent(p.name)}/enable`, `en-${p.name}`)}>
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={dis || enableDisabled}
+          title={enableDisabled ? "Límite de plugins del plan gratis alcanzado" : undefined}
+          onClick={() => onAct(`/api/plugins/${encodeURIComponent(p.name)}/enable`, `en-${p.name}`)}
+        >
           Encender
         </Button>
       )}

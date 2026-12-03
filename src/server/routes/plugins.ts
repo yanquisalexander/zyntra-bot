@@ -33,6 +33,8 @@ import {
 } from "../../plugins/schema.js";
 import { stringify as stringifyToml } from "smol-toml";
 import { getSessionUser } from "../session.js";
+import { FREE_PLUGIN_LIMIT } from "../../licensing/constants.js";
+import { isZyntraPlus } from "../../licensing/service.js";
 
 export function pluginsRoutes(manager: PluginManager): Hono {
   const r = new Hono();
@@ -47,9 +49,39 @@ export function pluginsRoutes(manager: PluginManager): Hono {
     return null;
   };
 
-  r.get("/", (c) => c.json({ plugins: manager.list(), prefix: manager.prefix }));
+  /** Gratis: 25 plugins no-core habilitados. Core no cuenta nunca. */
+  const enabledNonCore = () =>
+    manager.list().filter((p) => !p.core && p.enabled).map((p) => p.name);
+
+  const slotGuard = (c: Context, name?: string) => {
+    if (isZyntraPlus()) return null;
+    const enabled = enabledNonCore();
+    if (name && enabled.includes(name)) return null; // ya ocupaba slot
+    if (enabled.length >= FREE_PLUGIN_LIMIT) {
+      return c.json(
+        {
+          error: `Plan gratis: máximo ${FREE_PLUGIN_LIMIT} plugins activos. Desactiva uno o activa Zyntra+ para ilimitados.`,
+          code: "zyntra_plus_required",
+        },
+        402,
+      );
+    }
+    return null;
+  };
+
+  r.get("/", (c) => {
+    const plugins = manager.list();
+    return c.json({
+      plugins: isZyntraPlus()
+        ? plugins
+        : plugins.map((p) => ({ ...p, metrics: undefined, startupMs: undefined })),
+      prefix: manager.prefix,
+    });
+  });
 
   r.post("/", async (c) => {
+    const blocked = slotGuard(c);
+    if (blocked) return blocked;
     const body = await c.req.json<{ name?: string; displayName?: string; template?: string }>();
     const name = (body.name ?? "").toLowerCase().trim();
     if (!name) return c.json({ error: "id requerido" }, 400);
@@ -102,6 +134,9 @@ export function pluginsRoutes(manager: PluginManager): Hono {
 
   /** Métricas de un plugin: startup, comandos, HTTP, jobs, proceso. */
   r.get("/:name/metrics", async (c) => {
+    if (!isZyntraPlus()) {
+      return c.json({ error: "Las métricas requieren Zyntra+.", code: "zyntra_plus_required" }, 402);
+    }
     const name = c.req.param("name");
     const metrics = manager.getMetrics(name);
     if (!metrics) return c.json({ error: "plugin no encontrado" }, 404);
@@ -295,8 +330,11 @@ export function pluginsRoutes(manager: PluginManager): Hono {
   });
 
   r.post("/:name/enable", async (c) => {
+    const name = c.req.param("name");
+    const blocked = slotGuard(c, name);
+    if (blocked) return blocked;
     try {
-      await manager.enable(c.req.param("name"));
+      await manager.enable(name);
       return c.json({ ok: true });
     } catch (e) {
       return c.json({ ok: false, error: String(e).slice(0, 1000) }, 500);
@@ -376,6 +414,10 @@ export function pluginsRoutes(manager: PluginManager): Hono {
     if (!result.ok) return c.json({ error: result.error }, 500);
 
     // Recarga en caliente (o carga por primera vez si era huérfano).
+    if (rev.orphan && !(await isCore(name))) {
+      const blocked = slotGuard(c, name);
+      if (blocked) return blocked;
+    }
     try {
       if (rev.orphan) {
         await manager.enable(name);

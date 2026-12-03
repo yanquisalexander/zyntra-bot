@@ -138,3 +138,33 @@ export const logs = pgTable(
   },
   (t) => [index("logs_created_idx").on(t.createdAt)],
 );
+
+/**
+ * Zyntra+ (Polar): una fila por instalación. `instance_id` es un UUIDv7
+ * estable generado en la app. La license key se cifra con AES-256-GCM
+ * (SESSION_SECRET) porque hay que revalidarla periódicamente; en el panel
+ * solo se muestra `key_short`.
+ */
+export const licenses = pgTable("licenses", {
+  instanceId: text("instance_id").primaryKey(),
+  keyCipher: text("key_cipher"),
+  keyShort: text("key_short"),
+  status: text("status").notNull().default("unlicensed"),
+  reason: text("reason"),
+  activationId: text("activation_id"),
+  customerId: text("customer_id"),
+  benefitId: text("benefit_id"),
+  organizationId: text("organization_id"),
+  usage: integer("usage"),
+  limitUsage: integer("limit_usage"),
+  validations: integer("validations"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  failureSince: timestamp("failure_since", { withTimezone: true }),
+  graceUntil: timestamp("grace_until", { withTimezone: true }),
+  lastValidatedAt: timestamp("last_validated_at", { withTimezone: true }),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  meta: jsonb("meta"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});

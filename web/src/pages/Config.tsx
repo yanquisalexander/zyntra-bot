@@ -36,6 +36,7 @@ export default function Config() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [bypass, setBypass] = useState(() => bootstrap().flags?.bypassAdminServerCheck ?? false);
+  const zyntraPlus = bootstrap().license?.zyntraPlus ?? false;
 
   useEffect(() => {
     const restoreGuildId = (value: unknown, availableGuilds: DiscordGuild[]) => {
@@ -134,16 +135,25 @@ export default function Config() {
           <CardTitle className="flex items-center gap-2">
             <Code2 className="size-4 text-[#8b93ff]" />
             Desarrollo
-            <Badge variant={devModeEnabled ? "violet" : "secondary"}>{devModeEnabled ? "activo" : "apagado"}</Badge>
+            <Badge variant={devModeEnabled && zyntraPlus ? "violet" : "secondary"}>
+              {devModeEnabled && zyntraPlus ? "activo" : "apagado"}
+            </Badge>
+            {!zyntraPlus && <Badge variant="warning">Zyntra+</Badge>}
           </CardTitle>
           <CardDescription>Habilita una página independiente con métricas de ejecución.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Switch
-            checked={devModeEnabled}
-            onChange={setDevModeEnabled}
-            label="Activar DEV Mode y mostrar métricas"
-          />
+          {zyntraPlus ? (
+            <Switch
+              checked={devModeEnabled}
+              onChange={setDevModeEnabled}
+              label="Activar DEV Mode y mostrar métricas"
+            />
+          ) : (
+            <Link to="/license" className="text-[13px] font-bold text-[#a78bfa] hover:underline">
+              Activa Zyntra+ para usar DEV Mode y métricas →
+            </Link>
+          )}
           <p className="mt-2 max-w-xl text-[11px] leading-relaxed text-muted-foreground">
             Incluye llamadas, errores, latencia y memoria/CPU del proceso. Guarda los cambios para aplicarlo.
           </p>

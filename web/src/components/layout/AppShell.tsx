@@ -14,6 +14,7 @@ import {
   Users,
   Webhook,
   Activity,
+  KeyRound,
 } from "lucide-react";
 import { api, bootstrap, discordAvatarUrl, type BootstrapPlugin, type PanelUser } from "@/lib/api";
 import Setup from "@/pages/Setup";
@@ -29,6 +30,7 @@ const NAV = [
   { to: "/jobs", label: "Tareas", icon: CalendarClock, end: true },
   { to: "/config", label: "Configuración", icon: Settings2, end: true },
   { to: "/logs", label: "Logs", icon: ScrollText, end: true },
+  { to: "/license", label: "Zyntra+", icon: KeyRound, end: true },
 ];
 
 function useBotStatus() {
@@ -56,6 +58,7 @@ function useBotStatus() {
 
 export default function AppShell() {
   const boot = bootstrap();
+  const license = boot.license;
   const bypassAdminCheck = boot.flags?.bypassAdminServerCheck ?? false;
   const [user, setUser] = useState<PanelUser | null>(boot.user ?? null);
   const [open, setOpen] = useState(false);
@@ -161,7 +164,12 @@ export default function AppShell() {
 
       {/* Nav */}
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
-        {[...NAV, ...(devModeEnabled ? [{ to: "/metrics", label: "Métricas", icon: Activity, end: true }] : [])].map((item) => (
+        {[
+          ...NAV,
+          ...(devModeEnabled && license?.zyntraPlus
+            ? [{ to: "/metrics", label: "Métricas", icon: Activity, end: true }]
+            : []),
+        ].map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -334,6 +342,10 @@ export default function AppShell() {
             </Button>
             <Breadcrumb path={location.pathname} />
             <div className="ml-auto flex items-center gap-2">
+              <span className="hidden items-center gap-1.5 rounded-full border border-[#a78bfa33] bg-[#a78bfa11] px-3 py-1.5 text-xs font-bold text-[#a78bfa] sm:flex">
+                <KeyRound className="size-3.5" />
+                {license?.zyntraPlus ? "Zyntra+" : "Free"}
+              </span>
               <span className="hidden items-center gap-2 rounded-full border border-[#2e2e2e] bg-[#1a1a1a] px-3 py-1.5 text-xs font-bold text-muted-foreground sm:flex">
                 <span className={cn("size-2 rounded-full", bot?.connected ? "bg-[#00d4aa]" : "bg-zinc-600")} />
                 {bot?.connected ? (bot.tag ?? "en línea") : "desconectado"}
@@ -349,6 +361,18 @@ export default function AppShell() {
 
         {/* Content */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {license && !license.zyntraPlus && license.status !== "unlicensed" && (
+            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#ffb70033] bg-[#ffb70011] px-4 py-3 text-[13px] leading-relaxed text-[#ffb700]">
+              <KeyRound className="mt-0.5 size-4 shrink-0" />
+              <p>
+                <span className="font-extrabold">Zyntra+ no disponible:</span>{" "}
+                {license.reason ?? "licencia no válida"}{" "}
+                <Link to="/license" className="font-extrabold underline">
+                  Revisar licencia
+                </Link>
+              </p>
+            </div>
+          )}
           {bypassAdminCheck && (
             <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#ffb70033] bg-[#ffb70011] px-4 py-3 text-[13px] leading-relaxed text-[#ffb700]">
               <Users className="mt-0.5 size-4 shrink-0" />

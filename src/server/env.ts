@@ -10,6 +10,10 @@ const schema = z.object({
   DATABASE_URL: z.string().default("postgres://zyntra:zyntra@localhost:5432/zyntra"),
   PORT: z.coerce.number().default(3000),
   BOT_PREFIX: z.string().default("!"),
+  // Zyntra+ / Polar. Org, producto y benefit van en src/licensing/constants.ts.
+  POLAR_API_BASE: z.string().default("https://api.polar.sh"),
+  LICENSE_CHECK_INTERVAL_HOURS: z.coerce.number().min(1).default(24),
+  LICENSE_GRACE_HOURS: z.coerce.number().min(0).default(72),
   BYPASS_ADMIN_SERVER_CHECK: z
     .union([z.boolean(), z.string()])
     .optional()

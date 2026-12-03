@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { getSessionUser, requireAdmin } from "../session.js";
 import { env } from "../env.js";
+import { isZyntraPlus } from "../../licensing/service.js";
 import { eq } from "drizzle-orm";
 
 const DEFAULTS = {
@@ -62,7 +63,17 @@ async function readAll(): Promise<Record<string, unknown>> {
 export function configRoutes(onPrefix?: (p: string) => void, onGuildId?: (g: string) => void): Hono {
   const r = new Hono();
   r.use("*", requireAdmin);
-  r.get("/", async (c) => c.json({ config: await readAll(), bypassAdminServerCheck: env.BYPASS_ADMIN_SERVER_CHECK, secretsConfigured: { token: !!process.env.DISCORD_TOKEN } }));
+  r.get("/", async (c) => {
+    const config = await readAll();
+    // DEV Mode y /metrics son Zyntra+: se ocultan en lectura, sin borrar la
+    // preferencia guardada, para que se active sola si se canjea una key.
+    if (!isZyntraPlus()) config.devModeEnabled = false;
+    return c.json({
+      config,
+      bypassAdminServerCheck: env.BYPASS_ADMIN_SERVER_CHECK,
+      secretsConfigured: { token: !!process.env.DISCORD_TOKEN },
+    });
+  });
   r.put("/", async (c) => {
     const body = await c.req.json<Record<string, unknown>>();
     // Nunca aceptar secretos por esta ruta.
@@ -75,6 +86,15 @@ export function configRoutes(onPrefix?: (p: string) => void, onGuildId?: (g: str
     // ID se corrompe. Forzamos string antes de escribir en jsonb.
     if (Object.hasOwn(safe, "guildId") && typeof safe.guildId !== "string") {
       return c.json({ error: "guildId debe enviarse como texto; los IDs de Discord no son números" }, 400);
+    }
+    if (safe.devModeEnabled === true && !isZyntraPlus()) {
+      return c.json(
+        {
+          error: "DEV Mode y métricas requieren Zyntra+. Canjea tu license key en /license.",
+          code: "zyntra_plus_required",
+        },
+        402,
+      );
     }
     // El servidor elegido: el bot tiene que estar dentro y el usuario ser
     // admin de ese servidor (en local se omite el check de admin).

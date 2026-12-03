@@ -28,3 +28,16 @@ En Windows PowerShell usa `copy .env.example .env`.
 - `src/db` Drizzle + Postgres (registry, sesiones, config, revisiones, logs)
 - `web` Vite + React + Tailwind v4 + Monaco
 - `docs/plugin-api.md` contrato de plugins
+
+## Zyntra+ (licencias Polar)
+
+El núcleo sigue siendo gratis. Zyntra+ es una suscripción en Polar que se canjea
+como license key en el panel (`/license`): desbloquea DEV Mode/métricas y quita
+el límite de 25 plugins no-core activos del plan gratis.
+
+- Org/producto/benefit/checkout: `src/licensing/constants.ts`.
+- Validación vía endpoints *customer portal* de Polar (sin PAT): `src/licensing/polar.ts`.
+- La key se guarda cifrada con `SESSION_SECRET`; fallos de red no quitan acceso
+  y hay un periodo de gracia de `LICENSE_GRACE_HOURS`.
+- Para probar con sandbox: `POLAR_API_BASE=https://sandbox-api.polar.sh`.
+- Tras actualizar, ejecuta `pnpm db:generate && pnpm db:migrate` (tabla `licenses`).

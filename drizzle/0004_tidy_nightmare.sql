@@ -1,0 +1,23 @@
+CREATE TABLE "licenses" (
+	"instance_id" text PRIMARY KEY NOT NULL,
+	"key_cipher" text,
+	"key_short" text,
+	"status" text DEFAULT 'unlicensed' NOT NULL,
+	"reason" text,
+	"activation_id" text,
+	"customer_id" text,
+	"benefit_id" text,
+	"organization_id" text,
+	"usage" integer,
+	"limit_usage" integer,
+	"validations" integer,
+	"expires_at" timestamp with time zone,
+	"failure_since" timestamp with time zone,
+	"grace_until" timestamp with time zone,
+	"last_validated_at" timestamp with time zone,
+	"last_checked_at" timestamp with time zone,
+	"last_error" text,
+	"meta" jsonb,
+	"created_at" timestamp with time zone DEFAULT now(),
+	"updated_at" timestamp with time zone DEFAULT now()
+);
