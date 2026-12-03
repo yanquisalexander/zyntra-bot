@@ -4,7 +4,7 @@
   "description": "Self-hosted Discord bot platform with web panel and JS plugin system",
   "type": "module",
   "scripts": {
-    "dev": "cross-env NODE_ENV=development tsx watch --exclude \"data/**\" --exclude \"dist/**\" src/server/index.ts",
+    "dev": "cross-env NODE_ENV=development node --watch --watch-path=src --import tsx src/server/index.ts",
     "dev:web": "vite --config vite.config.ts",
     "dev:all": "concurrently -n api,web -c blue,green \"pnpm dev\" \"pnpm dev:web\"",
     "start": "cross-env NODE_ENV=production tsx src/server/index.ts",
